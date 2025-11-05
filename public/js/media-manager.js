@@ -89,146 +89,30 @@ class MediaManager {
     // Load media items
     async loadMediaItems() {
         try {
-            // Try to load from server first
             const response = await fetch('/tables/media_items?limit=1000');
-            if (response.ok) {
-                const result = await response.json();
-                if (result.data && Array.isArray(result.data) && result.data.length > 0) {
-                    // Convert DB fields to match frontend format
-                    this.mediaItems = result.data.map(item => ({
-                        id: item.id,
-                        name: item.name,
-                        url: item.url,
-                        type: item.type,
-                        size: item.size || 0,
-                        uploadDate: new Date(item.created_at).getTime(),
-                        alt: item.alt_text || '',
-                        tags: item.tags || []
-                    }));
-                    // Save to localStorage for offline access
-                    localStorage.setItem('thaiPlantsMediaItems', JSON.stringify(this.mediaItems));
-                    this.renderMediaGallery();
-                    return;
-                }
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
-
-            // Try to load from localStorage if server fails
-            const stored = localStorage.getItem('thaiPlantsMediaItems');
-            if (stored) {
-                // Migrate any legacy blob: URLs to null so they don't break on reload
-                const parsed = JSON.parse(stored);
-                this.mediaItems = Array.isArray(parsed) ? parsed.map(item => {
-                    if (item && typeof item.url === 'string' && item.url.startsWith('blob:')) {
-                        // Drop invalid blob URLs from previous sessions
-                        return { ...item, url: null };
-                    }
-                    return item;
-                }).filter(item => item.url) : []; // Filter out items with null urls
-                this.renderMediaGallery();
-                return;
-            }
-
-            // If no data at all, start with empty array
-            this.mediaItems = [];
-            this.renderMediaGallery();
+            const result = await response.json();
+            this.mediaItems = (result.data || []).map(item => ({
+                id: item.id,
+                name: item.name,
+                url: item.url,
+                type: item.type,
+                size: item.size || 0,
+                uploadDate: new Date(item.created_at).getTime(),
+                alt: item.alt_text || '',
+                tags: item.tags || []
+            }));
         } catch (error) {
             console.error('Error loading media items:', error);
-            // Try localStorage as fallback
-            try {
-                const stored = localStorage.getItem('thaiPlantsMediaItems');
-                if (stored) {
-                    const parsed = JSON.parse(stored);
-                    this.mediaItems = Array.isArray(parsed) ? parsed.filter(item => item && item.url && !item.url.startsWith('blob:')) : [];
-                } else {
-                    this.mediaItems = [];
-                }
-            } catch (e) {
-                this.mediaItems = [];
-            }
+            showNotification('미디어 정보를 불러오는데 실패했습니다.', 'error');
+            this.mediaItems = [];
+        } finally {
             this.renderMediaGallery();
         }
     }
 
-    // Save media items to localStorage
-    saveMediaItems() {
-        try {
-            localStorage.setItem('thaiPlantsMediaItems', JSON.stringify(this.mediaItems));
-            // Also save to server
-            this.syncDataToServer('mediaItems', this.mediaItems);
-        } catch (error) {
-            console.error('Error saving media items:', error);
-        }
-    }
-
-    // Sync data to server
-    async syncDataToServer(type, data) {
-        try {
-            const response = await fetch('/api/save-data', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    type: type,
-                    data: data
-                })
-            });
-            
-            if (response.ok) {
-                console.log(`${type} data synced to server successfully`);
-            } else {
-                console.warn(`Failed to sync ${type} data to server`);
-            }
-        } catch (error) {
-            console.error(`Error syncing ${type} data to server:`, error);
-        }
-    }
-
-    // Get mock media items for demonstration
-    async getMockMediaItems() {
-        return [
-            {
-                id: '1',
-                name: 'monstera-thai-constellation.jpg',
-                url: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400',
-                type: 'image',
-                size: 1024000,
-                uploadDate: Date.now() - 86400000,
-                alt: '몬스테라 타이 컨스텔레이션',
-                tags: ['몬스테라', '희귀식물']
-            },
-            {
-                id: '2',
-                name: 'philodendron-pink-princess.jpg',
-                url: 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400',
-                type: 'image',
-                size: 856000,
-                uploadDate: Date.now() - 172800000,
-                alt: '필로덴드론 핑크 프린세스',
-                tags: ['필로덴드론', '핑크']
-            },
-            {
-                id: '3',
-                name: 'aglaonema-red.jpg',
-                url: 'https://images.unsplash.com/photo-1440589473619-3cde28941638?w=400',
-                type: 'image',
-                size: 723000,
-                uploadDate: Date.now() - 259200000,
-                alt: '아글라오네마 레드',
-                tags: ['아글라오네마', '관엽식물']
-            },
-            {
-                id: '4',
-                name: 'haworthia-cooperi.jpg',
-                url: 'https://images.unsplash.com/photo-1459411552884-841db9b3cc2a?w=400',
-                type: 'image',
-                size: 562000,
-                uploadDate: Date.now() - 345600000,
-                alt: '하월시아 쿠페리',
-                tags: ['하월시아', '다육식물']
-            }
-        ];
-    }
 
     // Handle file selection
     async handleFileSelection(files) {
@@ -319,31 +203,27 @@ class MediaManager {
         }
     }
 
-    // Upload single file (simulated)
+    // Upload single file
     async uploadSingleFile(file) {
-        // Simulate upload process
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        const formData = new FormData();
+        formData.append('media', file);
 
-        // Convert file to base64 for persistent storage
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const mediaItem = {
-                id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-                name: file.name,
-                url: e.target.result, // Base64 data URL
-                type: file.type.startsWith('image/') ? 'image' : 'video',
-                size: file.size,
-                uploadDate: Date.now(),
-                alt: file.name.split('.')[0],
-                tags: []
-            };
-            
-            this.mediaItems.unshift(mediaItem);
-            this.saveMediaItems();
-        };
-        reader.readAsDataURL(file);
-        
-        return null; // Will be handled by the reader.onload callback
+        try {
+            const response = await fetch('/api/upload-media', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result = await response.json();
+            this.mediaItems.unshift(result.data);
+        } catch (error) {
+            console.error('Error uploading single file:', error);
+            showNotification(`파일 ${file.name} 업로드 실패.`, 'error');
+        }
     }
 
     // Set filter
@@ -755,52 +635,59 @@ class MediaManager {
         const itemIndex = this.mediaItems.findIndex(i => i.id === itemId);
         if (itemIndex === -1) return;
 
-        this.mediaItems[itemIndex] = {
+        const updatedItem = {
             ...this.mediaItems[itemIndex],
             name: formData.get('name'),
-            alt: formData.get('alt'),
+            alt_text: formData.get('alt'),
             tags: formData.get('tags') ? formData.get('tags').split(',').map(tag => tag.trim()) : []
         };
 
-        // Save to localStorage and sync to server
-        this.saveMediaItems();
+        try {
+            const response = await fetch('/api/save-data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type: 'mediaItems', data: updatedItem })
+            });
 
-        showNotification('미디어 정보가 업데이트되었습니다.', 'success');
-        closeModal();
-        this.renderMediaGallery();
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result = await response.json();
+            this.mediaItems[itemIndex] = result.data[0];
+
+            showNotification('미디어 정보가 업데이트되었습니다.', 'success');
+        } catch (error) {
+            console.error('Error saving media edit:', error);
+            showNotification('미디어 정보 업데이트에 실패했습니다.', 'error');
+        } finally {
+            closeModal();
+            this.renderMediaGallery();
+        }
     }
 
     // Delete single media item
     async deleteMedia(itemId) {
         if (!confirm('이 미디어를 삭제하시겠습니까?')) return;
 
-        // If itemId is numeric, delete from server
-        if (typeof itemId === 'number' || (typeof itemId === 'string' && /^\d+$/.test(itemId))) {
-            try {
-                const response = await fetch(`/api/media-items/${itemId}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    }
-                });
+        try {
+            const response = await fetch(`/api/media-items/${itemId}`, {
+                method: 'DELETE'
+            });
 
-                if (!response.ok) {
-                    console.warn('Failed to delete from server, continuing with local delete');
-                }
-            } catch (error) {
-                console.error('Error deleting from server:', error);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
+
+            this.mediaItems = this.mediaItems.filter(item => item.id !== itemId);
+            this.selectedItems = this.selectedItems.filter(id => id !== itemId);
+
+            showNotification('미디어가 삭제되었습니다.', 'success');
+            this.renderMediaGallery();
+        } catch (error) {
+            console.error('Error deleting media item:', error);
+            showNotification('미디어 삭제에 실패했습니다.', 'error');
         }
-
-        // Delete from local state
-        this.mediaItems = this.mediaItems.filter(item => item.id !== itemId);
-        this.selectedItems = this.selectedItems.filter(id => id !== itemId);
-
-        // Save changes to localStorage
-        localStorage.setItem('thaiPlantsMediaItems', JSON.stringify(this.mediaItems));
-
-        showNotification('미디어가 삭제되었습니다.', 'success');
-        this.renderMediaGallery();
     }
 
     // Download media
@@ -820,40 +707,27 @@ class MediaManager {
 
         if (!confirm(`선택된 ${this.selectedItems.length}개 미디어를 삭제하시겠습니까?`)) return;
 
-        // Filter numeric IDs for server deletion
-        const numericIds = this.selectedItems.filter(id =>
-            typeof id === 'number' || (typeof id === 'string' && /^\d+$/.test(id))
-        ).map(id => parseInt(id, 10));
+        try {
+            const response = await fetch('/api/media-items/bulk-delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids: this.selectedItems })
+            });
 
-        // Delete from server if there are numeric IDs
-        if (numericIds.length > 0) {
-            try {
-                const response = await fetch('/api/media-items/bulk-delete', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ ids: numericIds })
-                });
-
-                if (!response.ok) {
-                    console.warn('Failed to bulk delete from server, continuing with local delete');
-                }
-            } catch (error) {
-                console.error('Error bulk deleting from server:', error);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
+
+            this.mediaItems = this.mediaItems.filter(item => !this.selectedItems.includes(item.id));
+            const deletedCount = this.selectedItems.length;
+            this.selectedItems = [];
+
+            showNotification(`${deletedCount}개 미디어가 삭제되었습니다.`, 'success');
+            this.renderMediaGallery();
+        } catch (error) {
+            console.error('Error bulk deleting media items:', error);
+            showNotification('미디어 일괄 삭제에 실패했습니다.', 'error');
         }
-
-        // Delete from local state
-        this.mediaItems = this.mediaItems.filter(item => !this.selectedItems.includes(item.id));
-        const deletedCount = this.selectedItems.length;
-        this.selectedItems = [];
-
-        // Save changes to localStorage
-        localStorage.setItem('thaiPlantsMediaItems', JSON.stringify(this.mediaItems));
-
-        showNotification(`${deletedCount}개 미디어가 삭제되었습니다.`, 'success');
-        this.renderMediaGallery();
     }
 
     // Bulk download

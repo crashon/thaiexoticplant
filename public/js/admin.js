@@ -122,41 +122,16 @@ class AdminDashboard {
 
     async loadProducts() {
         try {
-            // Try to load from API first
-            const response = await fetch('tables/products?limit=1000');
-            if (response.ok) {
-                const result = await response.json();
-                this.products = result.data || [];
-            } else {
-                throw new Error('API not available');
+            const response = await fetch('/tables/products?limit=1000');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
+            const result = await response.json();
+            this.products = result.data || [];
         } catch (error) {
             console.error('Error loading products from API:', error);
-            // Fallback to localStorage or default data
-            this.loadProductsFromStorage();
-        }
-    }
-
-    loadProductsFromStorage() {
-        try {
-            const stored = localStorage.getItem('thaiPlantsProducts');
-            if (stored) {
-                this.products = JSON.parse(stored);
-            } else {
-                this.products = this.getDefaultProducts();
-                this.saveProductsToStorage();
-            }
-        } catch (error) {
-            console.error('Error loading products from storage:', error);
-            this.products = this.getDefaultProducts();
-        }
-    }
-
-    saveProductsToStorage() {
-        try {
-            localStorage.setItem('thaiPlantsProducts', JSON.stringify(this.products));
-        } catch (error) {
-            console.error('Error saving products to storage:', error);
+            showNotification('상품 정보를 불러오는데 실패했습니다.', 'error');
+            this.products = []; // Default to empty array on error
         }
     }
 
@@ -251,48 +226,16 @@ class AdminDashboard {
 
     async loadCategories() {
         try {
-            const response = await fetch('tables/categories?limit=100');
-            
-            // Check if response is HTML (404 page) instead of JSON
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                throw new Error('API endpoint not available, using fallback data');
+            const response = await fetch('/tables/categories?limit=100');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
-            
-            if (response.ok) {
-                const result = await response.json();
-                this.categories = result.data || [];
-            } else {
-                throw new Error('API not available');
-            }
+            const result = await response.json();
+            this.categories = result.data || [];
         } catch (error) {
             console.error('Error loading categories from API:', error);
-            this.loadCategoriesFromStorage();
-        }
-    }
-
-    loadCategoriesFromStorage() {
-        try {
-            const stored = localStorage.getItem('thaiPlantsCategories');
-            if (stored) {
-                this.categories = JSON.parse(stored);
-            } else {
-                this.categories = this.getDefaultCategories();
-                this.saveCategoriesToStorage();
-            }
-        } catch (error) {
-            console.error('Error loading categories from storage:', error);
-            this.categories = this.getDefaultCategories();
-        }
-    }
-
-    saveCategoriesToStorage() {
-        try {
-            localStorage.setItem('thaiPlantsCategories', JSON.stringify(this.categories));
-            // Also save to server
-            this.syncDataToServer('categories', this.categories);
-        } catch (error) {
-            console.error('Error saving categories to storage:', error);
+            showNotification('카테고리 정보를 불러오는데 실패했습니다.', 'error');
+            this.categories = [];
         }
     }
 
@@ -339,46 +282,16 @@ class AdminDashboard {
 
     async loadOrders() {
         try {
-            const response = await fetch('tables/orders?limit=1000');
-            
-            // Check if response is HTML (404 page) instead of JSON
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                throw new Error('API endpoint not available, using fallback data');
+            const response = await fetch('/tables/orders?limit=1000');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
-            
-            if (response.ok) {
-                const result = await response.json();
-                this.orders = result.data || [];
-            } else {
-                throw new Error('API not available');
-            }
+            const result = await response.json();
+            this.orders = result.data || [];
         } catch (error) {
             console.error('Error loading orders from API:', error);
-            this.loadOrdersFromStorage();
-        }
-    }
-
-    loadOrdersFromStorage() {
-        try {
-            const stored = localStorage.getItem('thaiPlantsOrders');
-            if (stored) {
-                this.orders = JSON.parse(stored);
-            } else {
-                this.orders = this.getDefaultOrders();
-                this.saveOrdersToStorage();
-            }
-        } catch (error) {
-            console.error('Error loading orders from storage:', error);
-            this.orders = this.getDefaultOrders();
-        }
-    }
-
-    saveOrdersToStorage() {
-        try {
-            localStorage.setItem('thaiPlantsOrders', JSON.stringify(this.orders));
-        } catch (error) {
-            console.error('Error saving orders to storage:', error);
+            showNotification('주문 정보를 불러오는데 실패했습니다.', 'error');
+            this.orders = [];
         }
     }
 
@@ -434,48 +347,16 @@ class AdminDashboard {
 
     async loadSocialPosts() {
         try {
-            const response = await fetch('tables/social_posts?limit=100');
-            
-            // Check if response is HTML (404 page) instead of JSON
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                throw new Error('API endpoint not available, using fallback data');
+            const response = await fetch('/tables/social_posts?limit=100');
+             if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
-            
-            if (response.ok) {
-                const result = await response.json();
-                this.socialPosts = result.data || [];
-            } else {
-                throw new Error('API not available');
-            }
+            const result = await response.json();
+            this.socialPosts = result.data || [];
         } catch (error) {
             console.error('Error loading social posts from API:', error);
-            this.loadSocialPostsFromStorage();
-        }
-    }
-
-    loadSocialPostsFromStorage() {
-        try {
-            const stored = localStorage.getItem('thaiPlantsSocialPosts');
-            if (stored) {
-                this.socialPosts = JSON.parse(stored);
-            } else {
-                this.socialPosts = this.getDefaultSocialPosts();
-                this.saveSocialPostsToStorage();
-            }
-        } catch (error) {
-            console.error('Error loading social posts from storage:', error);
-            this.socialPosts = this.getDefaultSocialPosts();
-        }
-    }
-
-    saveSocialPostsToStorage() {
-        try {
-            localStorage.setItem('thaiPlantsSocialPosts', JSON.stringify(this.socialPosts));
-            // Also save to server
-            this.syncDataToServer('socialPosts', this.socialPosts);
-        } catch (error) {
-            console.error('Error saving social posts to storage:', error);
+            showNotification('소셜 포스트 정보를 불러오는데 실패했습니다.', 'error');
+            this.socialPosts = [];
         }
     }
 
@@ -875,46 +756,16 @@ class AdminDashboard {
     // Shop management methods
     async loadShops() {
         try {
-            const response = await fetch('tables/shops?limit=100');
-            
-            // Check if response is HTML (404 page) instead of JSON
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                throw new Error('API endpoint not available, using fallback data');
+            const response = await fetch('/tables/shops?limit=100');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
-            
-            if (response.ok) {
-                const result = await response.json();
-                this.shops = result.data || [];
-            } else {
-                throw new Error('API not available');
-            }
+            const result = await response.json();
+            this.shops = result.data || [];
         } catch (error) {
             console.error('Error loading shops from API:', error);
-            this.loadShopsFromStorage();
-        }
-    }
-
-    loadShopsFromStorage() {
-        try {
-            const stored = localStorage.getItem('thaiPlantsShops');
-            if (stored) {
-                this.shops = JSON.parse(stored);
-            } else {
-                this.shops = this.getDefaultShops();
-                this.saveShopsToStorage();
-            }
-        } catch (error) {
-            console.error('Error loading shops from storage:', error);
-            this.shops = this.getDefaultShops();
-        }
-    }
-
-    saveShopsToStorage() {
-        try {
-            localStorage.setItem('thaiPlantsShops', JSON.stringify(this.shops));
-        } catch (error) {
-            console.error('Error saving shops to storage:', error);
+            showNotification('샵 정보를 불러오는데 실패했습니다.', 'error');
+            this.shops = [];
         }
     }
 
@@ -1016,70 +867,62 @@ class AdminDashboard {
         `).join('');
     }
 
-    renderMediaGallery() {
+    async renderMediaGallery() {
         const gallery = document.getElementById('media-gallery');
         if (!gallery) return;
 
-        // Load media from storage
-        const media = this.loadMediaFromStorage();
-        
-        if (media.length === 0) {
-            gallery.innerHTML = `
-                <div class="col-span-full text-center py-8">
-                    <i class="fas fa-images text-4xl text-gray-300 mb-4"></i>
-                    <p class="text-gray-500">미디어 파일을 업로드하여 갤러리를 만드세요.</p>
-                </div>
-            `;
-            return;
-        }
+        try {
+            const response = await fetch('/tables/media_items');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const result = await response.json();
+            const media = result.data || [];
 
-        gallery.innerHTML = media.map(item => `
-            <div class="relative group">
-                <div class="aspect-square bg-gray-200 rounded-lg overflow-hidden">
-                    ${item.type === 'image' ? 
-                        `<img src="${item.url}" alt="${item.name}" class="w-full h-full object-cover">` :
-                        `<div class="w-full h-full flex items-center justify-center bg-gray-800">
-                            <i class="fas fa-play text-white text-2xl"></i>
-                        </div>`
-                    }
-                </div>
-                <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition duration-200 flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <div class="flex space-x-2">
-                        <button onclick="viewMedia('${item.id}')" 
-                                class="bg-white text-gray-800 p-2 rounded-full hover:bg-gray-100 transition duration-200">
-                            <i class="fas fa-eye"></i>
-                        </button>
-                        <button onclick="deleteMedia('${item.id}')" 
-                                class="bg-red-500 text-white p-2 rounded-full hover:bg-red-600 transition duration-200">
-                            <i class="fas fa-trash"></i>
-                        </button>
+            if (media.length === 0) {
+                gallery.innerHTML = `
+                    <div class="col-span-full text-center py-8">
+                        <i class="fas fa-images text-4xl text-gray-300 mb-4"></i>
+                        <p class="text-gray-500">미디어 파일을 업로드하여 갤러리를 만드세요.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            gallery.innerHTML = media.map(item => `
+                <div class="relative group">
+                    <div class="aspect-square bg-gray-200 rounded-lg overflow-hidden">
+                        ${item.type === 'image' ?
+                            `<img src="${item.url}" alt="${item.name}" class="w-full h-full object-cover">` :
+                            `<div class="w-full h-full flex items-center justify-center bg-gray-800">
+                                <i class="fas fa-play text-white text-2xl"></i>
+                            </div>`
+                        }
+                    </div>
+                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition duration-200 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                        <div class="flex space-x-2">
+                            <button onclick="viewMedia('${item.id}')"
+                                    class="bg-white text-gray-800 p-2 rounded-full hover:bg-gray-100 transition duration-200">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button onclick="deleteMedia('${item.id}')"
+                                    class="bg-red-500 text-white p-2 rounded-full hover:bg-red-600 transition duration-200">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <p class="text-sm font-medium text-gray-900 truncate">${item.name}</p>
+                        <p class="text-xs text-gray-500">${item.type.toUpperCase()} • ${this.formatFileSize(item.size)}</p>
                     </div>
                 </div>
-                <div class="mt-2">
-                    <p class="text-sm font-medium text-gray-900 truncate">${item.name}</p>
-                    <p class="text-xs text-gray-500">${item.type.toUpperCase()} • ${this.formatFileSize(item.size)}</p>
-                </div>
-            </div>
-        `).join('');
-    }
-
-    loadMediaFromStorage() {
-        try {
-            const stored = localStorage.getItem('thaiPlantsMedia');
-            return stored ? JSON.parse(stored) : [];
+            `).join('');
         } catch (error) {
-            console.error('Error loading media from storage:', error);
-            return [];
+            console.error('Error rendering media gallery:', error);
+            showNotification('미디어 갤러리를 불러오는데 실패했습니다.', 'error');
         }
     }
 
-    saveMediaToStorage(media) {
-        try {
-            localStorage.setItem('thaiPlantsMedia', JSON.stringify(media));
-        } catch (error) {
-            console.error('Error saving media to storage:', error);
-        }
-    }
 
     formatFileSize(bytes) {
         if (bytes === 0) return '0 Bytes';
@@ -1162,8 +1005,6 @@ class AdminDashboard {
 
         progressBar.classList.remove('hidden');
         
-        const media = this.loadMediaFromStorage();
-        
         for (let i = 0; i < files.length; i++) {
             const file = files[i];
             const progress = ((i + 1) / files.length) * 100;
@@ -1172,43 +1013,27 @@ class AdminDashboard {
             statusText.textContent = `업로드 중... ${i + 1}/${files.length}`;
             
             try {
-                // Convert file to base64 for storage
-                const base64 = await this.fileToBase64(file);
-                
-                const mediaItem = {
-                    id: Date.now().toString() + i,
-                    name: file.name,
-                    type: file.type.startsWith('image/') ? 'image' : 'video',
-                    url: base64,
-                    size: file.size,
-                    uploaded_at: new Date().toISOString()
-                };
-                
-                media.push(mediaItem);
-                
-                // Simulate upload delay
-                await new Promise(resolve => setTimeout(resolve, 500));
+                const formData = new FormData();
+                formData.append('media', file);
+
+                const response = await fetch('/api/upload-media', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
             } catch (error) {
                 console.error('Error uploading file:', error);
                 showNotification(`파일 ${file.name} 업로드 중 오류가 발생했습니다.`, 'error');
             }
         }
-
-        // Save to storage
-        this.saveMediaToStorage(media);
         
         progressBar.classList.add('hidden');
         showNotification(`${files.length}개 파일이 성공적으로 업로드되었습니다.`, 'success');
         this.renderMediaGallery();
-    }
-
-    fileToBase64(file) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = error => reject(error);
-        });
     }
 }
 
@@ -1393,33 +1218,32 @@ async function submitProduct() {
     }
     
     const productData = {
-        id: Date.now().toString(), // Generate unique ID
         name: formData.get('name'),
-        korean_name: formData.get('korean_name'),
-        scientific_name: formData.get('scientific_name'),
-        thai_name: formData.get('korean_name'), // Use Korean name as Thai name for now
+        name_en: formData.get('name'), // Assuming English name for now
+        name_th: formData.get('korean_name'),
         description: formData.get('description'),
-        category_id: formData.get('category_id'),
+        category_id: parseInt(formData.get('category_id')),
         price: parseFloat(formData.get('price')),
-        price_usd: parseFloat(formData.get('price_usd')),
         stock_quantity: parseInt(formData.get('stock_quantity')),
-        difficulty_level: formData.get('difficulty_level'),
-        origin_location: formData.get('origin_location'),
-        is_rare: formData.get('is_rare') === 'on',
-        is_featured: formData.get('is_featured') === 'on',
         is_active: formData.get('is_active') === 'on',
-        images: [],
-        videos: [],
-        tags: [],
-        created_at: new Date().toISOString()
+        image_url: '' // Placeholder for image upload feature
     };
     
     try {
-        // Add to memory
-        adminDashboard.products.push(productData);
+        const response = await fetch('/api/save-data', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'products', data: productData })
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const result = await response.json();
         
-        // Save to storage
-        adminDashboard.saveProductsToStorage();
+        // Add the new product with the server-generated ID to the local state
+        adminDashboard.products.push(result.data);
         
         closeModal();
         adminDashboard.renderProducts();
@@ -1440,21 +1264,27 @@ async function submitCategory() {
     }
     
     const categoryData = {
-        id: Date.now().toString(), // Generate unique ID
         name: formData.get('name'),
         description: formData.get('description'),
         image_url: formData.get('image_url'),
-        is_active: formData.get('is_active') === 'on',
-        sort_order: adminDashboard.categories.length + 1,
-        created_at: new Date().toISOString()
+        is_active: formData.get('is_active') === 'on'
     };
     
     try {
-        // Add to memory
-        adminDashboard.categories.push(categoryData);
+        const response = await fetch('/api/save-data', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'categories', data: categoryData })
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
         
-        // Save to storage
-        adminDashboard.saveCategoriesToStorage();
+        const result = await response.json();
+
+        // Add to memory
+        adminDashboard.categories.push(result.data);
         
         closeModal();
         adminDashboard.renderCategories();
@@ -1602,33 +1432,34 @@ async function updateProduct() {
     
     const productId = formData.get('id');
     const productData = {
+        id: parseInt(productId),
         name: formData.get('name'),
-        korean_name: formData.get('korean_name'),
-        scientific_name: formData.get('scientific_name'),
+        name_en: formData.get('name'),
+        name_th: formData.get('korean_name'),
         description: formData.get('description'),
-        category_id: formData.get('category_id'),
+        category_id: parseInt(formData.get('category_id')),
         price: parseFloat(formData.get('price')),
-        price_usd: parseFloat(formData.get('price_usd')),
         stock_quantity: parseInt(formData.get('stock_quantity')),
-        difficulty_level: formData.get('difficulty_level'),
-        origin_location: formData.get('origin_location'),
-        is_rare: formData.get('is_rare') === 'on',
-        is_featured: formData.get('is_featured') === 'on',
         is_active: formData.get('is_active') === 'on'
     };
     
     try {
+        const response = await fetch('/api/save-data', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'products', data: productData })
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const result = await response.json();
+
         // Update in memory
-        const productIndex = adminDashboard.products.findIndex(p => p.id === productId);
+        const productIndex = adminDashboard.products.findIndex(p => p.id === parseInt(productId));
         if (productIndex !== -1) {
-            adminDashboard.products[productIndex] = {
-                ...adminDashboard.products[productIndex],
-                ...productData,
-                updated_at: new Date().toISOString()
-            };
-            
-            // Save to storage
-            adminDashboard.saveProductsToStorage();
+            adminDashboard.products[productIndex] = result.data;
             
             closeModal();
             adminDashboard.renderProducts();
@@ -1642,14 +1473,19 @@ async function updateProduct() {
     }
 }
 
-function deleteProduct(productId) {
+async function deleteProduct(productId) {
     if (confirm('정말로 이 상품을 삭제하시겠습니까?\n삭제된 상품은 복구할 수 없습니다.')) {
         try {
+            const response = await fetch(`/api/products/${productId}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
             // Remove from memory
             adminDashboard.products = adminDashboard.products.filter(p => p.id !== productId);
-            
-            // Save to storage
-            adminDashboard.saveProductsToStorage();
             
             // Re-render products
             adminDashboard.renderProducts();
@@ -1738,6 +1574,7 @@ async function updateCategory() {
     
     const categoryId = formData.get('id');
     const categoryData = {
+        id: parseInt(categoryId),
         name: formData.get('name'),
         description: formData.get('description'),
         image_url: formData.get('image_url'),
@@ -1745,17 +1582,22 @@ async function updateCategory() {
     };
     
     try {
+        const response = await fetch('/api/save-data', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'categories', data: categoryData })
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const result = await response.json();
+
         // Update in memory
-        const categoryIndex = adminDashboard.categories.findIndex(c => c.id === categoryId);
+        const categoryIndex = adminDashboard.categories.findIndex(c => c.id === parseInt(categoryId));
         if (categoryIndex !== -1) {
-            adminDashboard.categories[categoryIndex] = {
-                ...adminDashboard.categories[categoryIndex],
-                ...categoryData,
-                updated_at: new Date().toISOString()
-            };
-            
-            // Save to storage
-            adminDashboard.saveCategoriesToStorage();
+            adminDashboard.categories[categoryIndex] = result.data;
             
             closeModal();
             adminDashboard.renderCategories();
@@ -1769,7 +1611,7 @@ async function updateCategory() {
     }
 }
 
-function deleteCategory(categoryId) {
+async function deleteCategory(categoryId) {
     if (confirm('정말로 이 카테고리를 삭제하시겠습니까?\n삭제된 카테고리는 복구할 수 없습니다.')) {
         try {
             // Check if any products are using this category
@@ -1779,11 +1621,16 @@ function deleteCategory(categoryId) {
                 return;
             }
             
+            const response = await fetch(`/api/categories/${categoryId}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
             // Remove from memory
             adminDashboard.categories = adminDashboard.categories.filter(c => c.id !== categoryId);
-            
-            // Save to storage
-            adminDashboard.saveCategoriesToStorage();
             
             // Re-render categories
             adminDashboard.renderCategories();
@@ -2457,13 +2304,17 @@ function copyMediaUrl(url) {
     });
 }
 
-function deleteMedia(mediaId) {
+async function deleteMedia(mediaId) {
     if (confirm('정말로 이 미디어를 삭제하시겠습니까?\n삭제된 미디어는 복구할 수 없습니다.')) {
         try {
-            const media = adminDashboard.loadMediaFromStorage();
-            const updatedMedia = media.filter(m => m.id !== mediaId);
-            
-            adminDashboard.saveMediaToStorage(updatedMedia);
+            const response = await fetch(`/api/media-items/${mediaId}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
             adminDashboard.renderMediaGallery();
             
             showNotification('미디어가 성공적으로 삭제되었습니다.', 'success');
@@ -2889,29 +2740,6 @@ function checkFacebookAuthResult() {
     }
 }
 
-// Add server sync function to AdminDashboard class
-AdminDashboard.prototype.syncDataToServer = async function(type, data) {
-    try {
-        const response = await fetch('/api/save-data', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                type: type,
-                data: data
-            })
-        });
-        
-        if (response.ok) {
-            console.log(`${type} data synced to server successfully`);
-        } else {
-            console.warn(`Failed to sync ${type} data to server`);
-        }
-    } catch (error) {
-        console.error(`Error syncing ${type} data to server:`, error);
-    }
-};
 
 // Add renderGeneratedPosts function to AdminDashboard class
 AdminDashboard.prototype.renderGeneratedPosts = function() {
