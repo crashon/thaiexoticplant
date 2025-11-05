@@ -6,6 +6,27 @@ const axios = require('axios');
 const crypto = require('crypto');
 const config = require('./config');
 const { pool, initializeDatabase, insertSampleData, saveUserToken, getUserToken } = require('./database');
+const multer = require('multer');
+const fs = require('fs');
+
+// Ensure uploads directory exists
+const uploadsDir = path.join(__dirname, 'public/uploads');
+if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+// Multer storage configuration
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, uploadsDir);
+    },
+    filename: function (req, file, cb) {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+    }
+});
+
+const upload = multer({ storage: storage });
 
 const app = express();
 const PORT = config.server.port;
@@ -26,9 +47,9 @@ app.use(cors({
   }
 }));
 
-// Increase body size limits to support base64 media payloads
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+// Increase body size limits to support larger file uploads
+app.use(express.json({ limit: '100mb' }));
+app.use(express.urlencoded({ limit: '100mb', extended: true }));
 
 // Serve static files from public folder (do NOT expose repo root)
 app.use(express.static(path.join(__dirname, 'public')));
@@ -503,37 +524,45 @@ app.post('/api/save-data', requireAdmin, async (req, res) => {
 
         for (const item of items) {
           const cols = ['name', 'url', 'type', 'size', 'alt_text', 'tags'];
+          let result;
 
-          // If id is a string (from localStorage), we need to insert as new record
-          // and let DB generate the id
-          if (typeof item.id === 'string' || !item.id) {
-            // Insert without id, let DB generate it
-            const insertCols = cols.join(', ');
-            const placeholders = cols.map((_, idx) => `$${idx + 1}`).join(', ');
-            const insertValues = cols.map(col => item[col] !== undefined ? item[col] : null);
+          // If id is a valid number, it's an update, otherwise it's an insert
+          if (item.id && Number.isInteger(item.id)) {
+            // Update existing record
+            const updateSet = cols.map((col, i) => `"${col}" = $${i + 1}`).join(', ');
+            const values = cols.map(col => item[col]);
+            values.push(item.id); // for WHERE clause
+
+            const updateQuery = `
+              UPDATE media_items
+              SET ${updateSet}, updated_at = CURRENT_TIMESTAMP
+              WHERE id = $${values.length}
+              RETURNING *
+            `;
+            result = await pool.query(updateQuery, values);
+          } else {
+            // Insert new record, ignore any client-side ID
+            const insertCols = cols.map(c => `"${c}"`).join(', ');
+            const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
+            const values = cols.map(col => item[col]);
 
             const insertQuery = `
               INSERT INTO media_items (${insertCols})
               VALUES (${placeholders})
-              ON CONFLICT DO NOTHING
-              RETURNING id
+              RETURNING *
             `;
-            const result = await pool.query(insertQuery, insertValues);
-            if (result.rows.length > 0) {
-              results.push(result.rows[0].id);
-            }
-          } else {
-            // Update existing record with numeric id
-            const { text, values } = buildUpsertSQL('media_items', item, cols, 'id');
-            await pool.query(text, values);
-            results.push(item.id);
+            result = await pool.query(insertQuery, values);
+          }
+
+          if (result.rows.length > 0) {
+            results.push(result.rows[0]);
           }
         }
 
         res.json({
           success: true,
           message: `${items.length} media item(s) saved successfully`,
-          ids: results,
+          data: results, // Return full data, not just IDs
           timestamp: new Date().toISOString()
         });
         return; // Early return since we already sent response
@@ -575,6 +604,70 @@ app.get('/api/export-data', requireAdmin, async (req, res) => {
     console.error('Error exporting data:', err);
     res.status(500).json({ success: false, error: 'Failed to export data' });
   }
+});
+
+app.post('/api/upload-media', requireAdmin, upload.single('media'), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ success: false, error: 'No file uploaded.' });
+    }
+
+    const { originalname, mimetype, size, filename } = req.file;
+    const url = `/uploads/${filename}`; // URL path to the uploaded file
+
+    try {
+        const newMediaItem = {
+            name: originalname,
+            url: url,
+            type: mimetype.startsWith('image/') ? 'image' : 'video',
+            size: size,
+            alt_text: originalname,
+            tags: []
+        };
+
+        const cols = ['name', 'url', 'type', 'size', 'alt_text', 'tags'];
+        const insertCols = cols.map(c => `"${c}"`).join(', ');
+        const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
+        const values = cols.map(col => newMediaItem[col]);
+
+        const insertQuery = `
+            INSERT INTO media_items (${insertCols})
+            VALUES (${placeholders})
+            RETURNING *
+        `;
+
+        const result = await pool.query(insertQuery, values);
+
+        res.json({ success: true, message: 'File uploaded successfully', data: result.rows[0] });
+    } catch (err) {
+        console.error('Error saving media item to database:', err);
+        // Clean up uploaded file if DB insert fails
+        fs.unlink(req.file.path, (unlinkErr) => {
+            if (unlinkErr) console.error('Error cleaning up failed upload:', unlinkErr);
+        });
+        res.status(500).json({ success: false, error: 'Failed to save media item.' });
+    }
+});
+
+app.delete('/api/products/:id', requireAdmin, async (req, res) => {
+    const { id } = req.params;
+    try {
+        await pool.query('DELETE FROM products WHERE id = $1', [id]);
+        res.json({ success: true, message: 'Product deleted successfully' });
+    } catch (err) {
+        console.error('Error deleting product:', err);
+        res.status(500).json({ success: false, error: 'Failed to delete product' });
+    }
+});
+
+app.delete('/api/categories/:id', requireAdmin, async (req, res) => {
+    const { id } = req.params;
+    try {
+        await pool.query('DELETE FROM categories WHERE id = $1', [id]);
+        res.json({ success: true, message: 'Category deleted successfully' });
+    } catch (err) {
+        console.error('Error deleting category:', err);
+        res.status(500).json({ success: false, error: 'Failed to delete category' });
+    }
 });
 
 /* ---------------------
